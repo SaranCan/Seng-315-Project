@@ -1,0 +1,20 @@
+# Local dev environment: Postgres + Redis.
+# Also our offline fallback for the live presentation.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: scorehub
+    ports:
+      # host port 5440 to avoid clashing with a locally installed PostgreSQL on 5432
+      - "5440:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:
