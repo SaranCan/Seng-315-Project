@@ -1,0 +1,28 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Player {
+  id        Int      @id @default(autoincrement())
+  username  String   @unique @db.VarChar(20)
+  createdAt DateTime @default(now())
+  scores    Score[]
+}
+
+model Score {
+  id        Int      @id @default(autoincrement())
+  points    Int // sum of the upside faces
+  mode      Int // 1, 2 or 3 dice
+  eventId   String   @unique // redis stream entry id -> makes reprocessing idempotent
+  player    Player   @relation(fields: [playerId], references: [id])
+  playerId  Int
+  createdAt DateTime @default(now())
+
+  @@index([playerId])
+  @@index([mode])
+}
