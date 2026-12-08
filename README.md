@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ScoreHub 🎲
 
-## Getting Started
+SENG315 Homework II — Group 5. A multiplayer game score service: roll 1, 2 or 3 dice in the
+browser, scores travel through a REST API onto a Redis Stream, a worker persists them with
+Prisma into PostgreSQL, and per-mode sortable leaderboards show the rankings.
 
-First, run the development server:
+## Architecture
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+Browser UI (Next.js pages)
+   -> REST API (Next.js API routes, input validation)
+      -> XADD to Redis Stream "score-events"           (202 Accepted)
+         -> worker.ts (XREADGROUP consumer group)
+            -> Prisma -> PostgreSQL
+   <- GET /api/leaderboard (tie-breaking aggregate query)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Team
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Member | Layer |
+|---|---|
+| Rauf Alkan | API layer |
+| Saran Can | Messaging layer |
+| Emine Erüst | Data layer |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run locally
 
-## Learn More
+Requirements: Node 22+, Docker Desktop.
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+docker compose up -d          # Postgres (port 5440) + Redis (6379)
+# .env: copy .env.example, local values:
+#   DATABASE_URL="postgresql://postgres:postgres@localhost:5440/scorehub"
+#   REDIS_URL="redis://localhost:6379"
+npm run check:redis           # verify streams support
+npx prisma migrate dev        # create tables
+npm run seed                  # demo players + scores
+npm run dev                   # terminal 1: web app on http://localhost:3000
+npm run worker                # terminal 2: stream consumer
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Tests: `npm test` (unit) and `npm run test:worker` (integration, worker must be running).
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Endpoints
 
-## Deploy on Vercel
+| Method & path | Purpose |
+|---|---|
+| `POST /api/players` | register `{username}` — 201 / 400 / 409 |
+| `GET /api/players` | list players |
+| `GET /api/players/:id` | profile + last 20 rolls — 404 if unknown |
+| `POST /api/scores` | submit `{playerId, mode, points}` → queued on the stream — 202 / 400 / 404 / 503 |
+| `GET /api/scores?playerId=&mode=&limit=` | score history with filters |
+| `GET /api/leaderboard?mode=&sort=&order=&limit=` | rankings; sort=score\|rolls, order=desc\|asc |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Error shape everywhere: `{ "error": { "code", "message" } }`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Deployment (Render + Neon + Redis Cloud)
+
+- Web service — build: `npm install && npx prisma generate && npx prisma migrate deploy && npm run build`, start: `npm start`
+- Background worker — build: `npm install && npx prisma generate`, start: `npm run worker:prod`
+- Env vars on both: `DATABASE_URL` (Neon), `REDIS_URL` (Redis Cloud)
+
+Deployed URL: (added after deployment)
