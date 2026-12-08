@@ -1,69 +1,89 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
+import { useEffect, useState } from "react";
 
-export default function Home() {
+type Player = { id: number; username: string };
+type Message = { kind: "ok" | "error"; text: string };
+
+export default function PlayPage() {
+  const [players, setPlayers] = useState<Player[]>([]);
+  const [playerId, setPlayerId] = useState<number | null>(null);
+  const [mode, setMode] = useState(3);
+  const [dice, setDice] = useState<number[]>([]);
+  const [message, setMessage] = useState<Message | null>(null);
+  const [rolling, setRolling] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/players")
+      .then((res) => res.json())
+      .then((list: Player[]) => {
+        setPlayers(list);
+        if (list.length > 0) setPlayerId(list[0].id);
+      });
+  }, []);
+
+  async function roll() {
+    if (playerId === null) {
+      setMessage({ kind: "error", text: "Register a player first (Players page)." });
+      return;
+    }
+    setRolling(true);
+    setMessage(null);
+    const values = Array.from({ length: mode }, () => 1 + Math.floor(Math.random() * 6));
+    setDice(values);
+    const points = values.reduce((a, b) => a + b, 0);
+    const res = await fetch("/api/scores", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerId, mode, points }),
+    });
+    const body = await res.json();
+    if (res.status === 202) {
+      setMessage({
+        kind: "ok",
+        text: `You rolled ${points}! Queued as event ${body.eventId} - check the leaderboard in a moment.`,
+      });
+    } else {
+      setMessage({ kind: "error", text: `${body.error.code}: ${body.error.message}` });
+    }
+    setRolling(false);
+  }
+
+  const total = dice.reduce((a, b) => a + b, 0);
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>
-            To get started, edit the{" "}
-            <code className={styles.code}>page.tsx</code> file.
-          </h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+    <div className="card">
+      <h1>Roll the dice</h1>
+      <p>
+        <label>
+          Player:{" "}
+          <select value={playerId ?? ""} onChange={(e) => setPlayerId(Number(e.target.value))}>
+            {players.map((p) => (
+              <option key={p.id} value={p.id}>{p.username}</option>
+            ))}
+          </select>
+        </label>{" "}
+        <label>
+          Dice:{" "}
+          <select value={mode} onChange={(e) => { setMode(Number(e.target.value)); setDice([]); }}>
+            <option value={1}>1 die</option>
+            <option value={2}>2 dice</option>
+            <option value={3}>3 dice</option>
+          </select>
+        </label>{" "}
+        <button className="btn" onClick={roll} disabled={rolling}>Roll!</button>
+      </p>
+      <p>
+        {dice.map((value, i) => (
+          /* eslint-disable-next-line @next/next/no-img-element */
+          <img key={i} className="dice-img" src={`/dice/dice-${value}.svg`} alt={`die showing ${value}`} />
+        ))}
+        {dice.length > 0 && <strong style={{ fontSize: 24, marginLeft: 8 }}>= {total}</strong>}
+      </p>
+      {message && <div className={message.kind === "ok" ? "ok-box" : "error-box"}>{message.text}</div>}
+      <p className="hint">
+        Your roll is sent to the REST API, queued on a Redis Stream, and saved to the database by a
+        separate worker - the leaderboard updates a moment later.
+      </p>
     </div>
   );
 }
