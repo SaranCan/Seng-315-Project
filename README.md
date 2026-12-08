@@ -20,7 +20,7 @@ Browser UI (Next.js pages)
 | Member | Layer |
 |---|---|
 | Rauf Alkan | API layer |
-| Saran Can | Messaging layer |
+| Saran Can Sönmez | Messaging layer |
 | Emine Erüst | Data layer |
 
 ## Run locally
