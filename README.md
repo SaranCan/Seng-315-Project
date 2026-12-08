@@ -61,4 +61,4 @@ Error shape everywhere: `{ "error": { "code", "message" } }`.
 - Background worker — build: `npm install && npx prisma generate`, start: `npm run worker:prod`
 - Env vars on both: `DATABASE_URL` (Neon), `REDIS_URL` (Redis Cloud)
 
-Deployed URL: (added after deployment)
+Deployed URL: https://seng-315-project-hw2.onrender.com
